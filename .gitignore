@@ -1,0 +1,23 @@
+# frontend
+web/node_modules/
+web/dist/
+engine/js-analysis/node_modules/
+
+# local run and verification artifacts
+runs/
+results/
+engine/runs/
+engine/results/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# local target configuration and authentication state
+engine/my_target.yaml
+session.json
+engine/session.json
+engine/storage_state.json
+.env
+.env.*
+!.env.example
+!.env.sample

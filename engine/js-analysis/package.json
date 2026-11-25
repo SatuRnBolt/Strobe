@@ -1,0 +1,16 @@
+{
+  "name": "demo-js-analysis",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Babel AST index and limited reference tracing for the API discovery demo",
+  "bin": {
+    "demo-js-analysis": "index.mjs"
+  },
+  "scripts": {
+    "check": "node index.mjs --manifest ./example-manifest.json"
+  },
+  "dependencies": {
+    "@babel/parser": "^7.24.0"
+  }
+}

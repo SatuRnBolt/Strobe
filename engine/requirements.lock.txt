@@ -1,0 +1,5 @@
+# 本次实现验证过的版本（Python 3.12）
+playwright==1.57.0
+PyYAML==6.0.2
+greenlet==3.2.3
+pyee==13.0.0

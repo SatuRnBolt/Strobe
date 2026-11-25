@@ -1,0 +1,80 @@
+# 引擎级静态配置模板（仅包含全局运行时与模型/浏览器/安全护栏配置）
+# 目标地址（target）与认证信息（auth）属于任务级输入，由前端/Agent 在发起任务时动态注入，不写入静态配置。
+
+paths:
+  run_root: ../runs
+
+browser:
+  headless: true
+  ignore_https_errors: false
+  viewport_width: 1280
+  viewport_height: 900
+  user_agent: null
+  locale: zh-CN
+
+budget:
+  max_duration_seconds: 600
+  max_actions: 80
+  max_states: 40
+  max_assets: 300
+  max_asset_bytes: 5000000
+  max_model_calls: 60
+
+exploration:
+  allow_form_submit: false
+  allow_business_mutations: false
+  action_timeout_ms: 8000
+  observation_window_ms: 1500
+  settle_quiet_ms: 400
+  max_depth: 15
+  no_info_stop_steps: 5
+  scroll_steps: 3
+  search_seed: test
+  allow_hover: true
+  close_popups: true
+  max_actions_per_state: 40
+
+capture:
+  max_response_body_bytes: 1000000
+  max_post_data_bytes: 200000
+  service_worker_mode: preserve  # preserve | block
+  redact_secrets: true
+  save_response_bodies: true
+  capture_request_body: true
+  max_pending_reads: 8
+  response_read_timeout_ms: 5000
+
+# 不配置模型时使用确定性的 AST/正则分析 + 规则探索。
+model:
+  enabled: false
+  endpoint: https://api.openai.com/v1
+  model: ""
+  api_key_env: OPENAI_API_KEY
+  timeout_seconds: 120
+  temperature: 0
+  max_calls: 60
+  snippet_lines: 40
+  planning: true
+  static_analysis: true
+  max_context_rounds: 2
+
+static_analysis:
+  enabled: true
+  node_binary: node
+  js_helper: js-analysis/index.mjs
+  max_files_per_batch: 20
+  max_file_bytes: 5000000
+  prefilter: true
+  exclude_patterns:
+    - typescript.worker
+    - monaco
+    - codemirror
+    - filesaver
+    - polyfills
+    - sentry
+    - pdf.worker
+    - tinymce
+    - node_modules/
+    - /vendor/
+    - -vendor.
+    - chart.js
