@@ -13,8 +13,7 @@ async function loadBabelParser() {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const candidates = [
     path.resolve(here, "..", "..", "..", "js-analysis", "package.json"),
-    path.resolve(here, "..", "..", "..", "..", "BACPen", "js-analysis", "package.json"),
-    path.resolve(process.cwd(), "BACPen", "js-analysis", "package.json"),
+    path.resolve(here, "..", "..", "..", "..", "engine", "js-analysis", "package.json"),
     path.resolve(process.cwd(), "engine", "js-analysis", "package.json"),
     path.resolve(process.cwd(), "package.json"),
   ];

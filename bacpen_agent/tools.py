@@ -121,7 +121,7 @@ class WorkerToolBelt:
                         "type": "object",
                         "properties": {
                             "principal_id": {"type": "string", "description": "Principal ID from env/principals.json, e.g. owner, member, anonymous"},
-                            "method": {"type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]},
+                            "method": {"type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"]},
                             "path": {"type": "string", "description": "Relative URL path starting with /, may include query string"},
                             "query": {"type": "object", "description": "Optional query string key-value dictionary"},
                             "json_body": {"description": "Optional JSON payload (object or array)"},
@@ -164,7 +164,6 @@ class WorkerToolBelt:
                                 "description": "Entry paths to crawl for HTML forms and JS bundles, e.g. ['/']",
                             },
                             "principal_id": {"type": "string", "description": "Principal session used when fetching pages, default owner"},
-                            "force_refresh": {"type": "boolean"},
                         },
                         "required": ["entry_paths"],
                     },
@@ -416,16 +415,6 @@ class WorkerToolBelt:
         ctype = resp_headers.get("Content-Type") or resp_headers.get("content-type") or ""
         soft_login = _detect_soft_login_shell(status, ctype, body_text)
 
-        title_match = re.search(r"<title[^>]*>(.*?)</title>", decoded_text, re.IGNORECASE | re.DOTALL)
-        html_title = re.sub(r"\s+", " ", title_match.group(1)).strip()[:240] if title_match else None
-        detected_tokens: dict[str, str] = {}
-        for im in re.finditer(r"<input\b[^>]*>", decoded_text, re.IGNORECASE):
-            tag = im.group(0)
-            nm = re.search(r"""\bname\s*=\s*["']([^"']+)["']""", tag, re.IGNORECASE)
-            vm = re.search(r"""\bvalue\s*=\s*["']([^"']*)["']""", tag, re.IGNORECASE)
-            if nm and vm and re.search(r"(nonce|csrf|sesskey|token)", nm.group(1), re.IGNORECASE):
-                detected_tokens[nm.group(1)] = vm.group(1)[:200]
-
         evidence_ref = None
         if args.get("save_tx_label"):
             evidence_ref = self.workspace.save_http_evidence(
@@ -438,7 +427,6 @@ class WorkerToolBelt:
                     "status": status,
                     "location": resp_headers.get("Location") or resp_headers.get("location"),
                     "content_type": ctype,
-                    "html_title": html_title,
                     "is_soft_login_shell": soft_login,
                     "response_json": parsed_json,
                     "response_text_head": decoded_text[:4000],
@@ -456,10 +444,6 @@ class WorkerToolBelt:
             "cookies_updated": list(new_cookies.keys()),
             "is_soft_login_shell": soft_login,
         }
-        if html_title:
-            result["html_title"] = html_title
-        if detected_tokens:
-            result["detected_form_tokens"] = detected_tokens
         if evidence_ref:
             result["evidence_ref"] = evidence_ref
         if parsed_json is not None:
@@ -504,7 +488,8 @@ class WorkerToolBelt:
             return 0, "", ""
 
     def _tool_run_ast_slicer(self, args: dict[str, Any]) -> dict[str, Any]:
-        if not args.get("force_refresh") and self.workspace.slices_path.exists():
+        entry_paths = list(args.get("entry_paths") or ["/"])
+        if entry_paths == ["/"] and self.workspace.slices_path.exists() and not any(self.workspace.raw_web_dir.iterdir()):
             cached = self.workspace.read_json("artifacts/slices.json")
             if cached.get("slices"):
                 top_preview = [
@@ -525,43 +510,23 @@ class WorkerToolBelt:
                     "stats": cached.get("stats"),
                     "top_slices_preview": top_preview,
                 }
-        entry_paths = list(args.get("entry_paths") or ["/"])
         pid = str(args.get("principal_id") or "owner")
         script_urls: list[str] = []
         saved_files: list[str] = []
-        crawled_paths: set[str] = set()
-        queue_paths: list[str] = [str(p) for p in entry_paths[:16]]
 
-        href_re = re.compile(r"""<a\b[^>]*\bhref\s*=\s*["']([^"'#]+)["']""", re.IGNORECASE)
-        idx = 0
-        while queue_paths and idx < 24:
-            ep = queue_paths.pop(0)
-            norm_ep = "/" + ep.lstrip("/") if not ep.startswith("http") else urllib.parse.urlparse(ep).path
-            if norm_ep in crawled_paths or re.search(r"(logout|signout|delete|remove|\.(png|jpg|svg|css|pdf|zip)$)", norm_ep, re.IGNORECASE):
-                continue
-            crawled_paths.add(norm_ep)
+        for idx, ep in enumerate(entry_paths[:16]):
             status, ctype, html_text = self._fetch_raw_asset(str(ep), pid)
             if status == 0 or not html_text:
                 continue
-            idx += 1
-            safe_name = re.sub(r"[^A-Za-z0-9_.-]", "_", norm_ep.strip("/")) or f"index_{idx}"
-            html_file = self.workspace.raw_web_dir / f"page_{idx}_{safe_name[:40]}.html"
+            safe_name = re.sub(r"[^A-Za-z0-9_.-]", "_", str(ep).strip("/")) or "root"
+            html_file = self.workspace.raw_web_dir / f"page_{safe_name[:48]}.html"
             html_file.write_text(html_text, encoding="utf-8")
             saved_files.append(html_file.name)
             for m in SCRIPT_SRC_RE.finditer(html_text):
                 src = m.group(1).strip()
-                resolved = urllib.parse.urljoin(f"{self.workspace.base_url}{norm_ep}", src)
+                resolved = urllib.parse.urljoin(f"{self.workspace.base_url}/{str(ep).lstrip('/')}", src)
                 if resolved not in script_urls:
                     script_urls.append(resolved)
-            if len(queue_paths) < 20:
-                for hm in href_re.finditer(html_text):
-                    href = hm.group(1).strip()
-                    full_h = urllib.parse.urljoin(f"{self.workspace.base_url}{norm_ep}", href)
-                    parsed_h = urllib.parse.urlparse(full_h)
-                    if parsed_h.netloc == urllib.parse.urlparse(self.workspace.base_url).netloc:
-                        cand_p = parsed_h.path + (f"?{parsed_h.query}" if parsed_h.query else "")
-                        if cand_p not in crawled_paths and cand_p not in queue_paths and len(cand_p) <= 120:
-                            queue_paths.append(cand_p)
 
         lazy_candidates: list[str] = []
         for s_url in script_urls[:20]:
@@ -611,49 +576,6 @@ class WorkerToolBelt:
             }
 
         s_doc = self.workspace.read_json("artifacts/slices.json")
-        existing_slices: list[dict[str, Any]] = list(s_doc.get("slices") or [])
-        known_keys = {f"{s.get('method')} {s.get('path_template')}" for s in existing_slices}
-
-        for api_root in ("/api/v2/", "/api/v1/"):
-            st_api, ct_api, txt_api = self._fetch_raw_asset(api_root, pid)
-            if st_api == 200 and txt_api.lstrip().startswith("{"):
-                try:
-                    root_map = json.loads(txt_api)
-                    if isinstance(root_map, dict):
-                        for rname, rurl in list(root_map.items())[:80]:
-                            if not isinstance(rurl, str):
-                                continue
-                            rpath = urllib.parse.urlparse(rurl).path
-                            if not rpath.startswith("/"):
-                                continue
-                            for mth, ptmpl in (("GET", rpath), ("POST", rpath), ("GET", f"{rpath.rstrip('/')}/{{id}}/"), ("PATCH", f"{rpath.rstrip('/')}/{{id}}/")):
-                                k = f"{mth} {ptmpl}"
-                                if k not in known_keys:
-                                    known_keys.add(k)
-                                    existing_slices.append({
-                                        "slice_id": f"S{len(existing_slices) + 1:03d}",
-                                        "method": mth,
-                                        "path_template": ptmpl,
-                                        "raw_path_template": ptmpl,
-                                        "entity_guess": str(rname),
-                                        "is_mutating": mth != "GET",
-                                        "has_guard_or_state": True,
-                                        "body_keys": [],
-                                        "guard_cues": ["api_root_discovered"],
-                                        "state_cues": [],
-                                        "constants": [str(rname)],
-                                        "evidence": [f"api_root:{api_root}"],
-                                        "code_slice": f"{rname}: {mth} {ptmpl}",
-                                    })
-                except Exception:
-                    pass
-
-        s_doc["slices"] = existing_slices
-        if "stats" in s_doc and isinstance(s_doc["stats"], dict):
-            s_doc["stats"]["total_unique_endpoints"] = len(existing_slices)
-            s_doc["stats"]["mutating_endpoints"] = len([x for x in existing_slices if x.get("is_mutating")])
-        self.workspace._write_json(self.workspace.slices_path, s_doc)
-
         top_preview = [
             {
                 "slice_id": s.get("slice_id"),

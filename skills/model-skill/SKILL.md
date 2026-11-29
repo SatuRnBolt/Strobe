@@ -27,8 +27,9 @@ Do NOT perform cross-principal boundary probes or destructive operations in this
 
 1. **Inspect Current Workspace**:
    - Call `read_workspace_json` on `"env/principals.json"` and `"state/transition_table.json"`.
-2. **Authenticate & Harvest Frontend Slices (if slices are not yet built or new routes are needed)**:
-   - If sessions are not yet authenticated and login endpoints exist, you may check public settings or login page first, authenticate `owner` via `http_request` so authenticated HTML/chunks become reachable, then call `run_ast_slicer` with key entry paths (such as `["/"]`).
+2. **Authenticate & Harvest Frontend + API Root Slices**:
+   - First authenticate the privileged `owner`/`admin` principal (and `member`/`attacker` if helpful to compare role menus) via `http_request`.
+   - Probe both the authenticated web UI navigation pages (e.g., dashboard, admin pages, user/group management, profile, courses, portal, control panel) AND any browsable REST/OpenAPI roots (e.g., `/api/`, `/api/v1/`, `/api/v2/`, `/swagger.json`, `/openapi.json`) via `http_request`, then pass discovered authenticated UI paths into `run_ast_slicer` so server-rendered HTML `<form>` fields (including nested bracketed fields) and lazy JS chunks are all indexed.
 3. **Query High-Signal AST Slices**:
    - Call `search_slices` first for guarded/stateful mutating endpoints (`only_mutating=true` or keywords from your objective), then search by entity names, status literals, or scoped read routes (`active`, `admin`, `users`, `export`, `grades`, `portal`, `orders`, `routine`, `pages`).
    - When you spot a precondition gap (e.g., `from_state` needs a waiting or active resource), immediately run `search_slices` with those exact state keywords to find the creation/activation/configuration slice and read its `state_cues`, `body_keys`, and `code_slice` to extract exact `payload_constraint` values.

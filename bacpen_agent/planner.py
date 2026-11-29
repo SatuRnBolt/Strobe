@@ -19,15 +19,12 @@ Strategic Discipline:
 - Do not stop after checking only one endpoint if other high-value write_action or read_exposure candidates in transition_table.json remain unverified in verification_ledger!
 - Only treat a finding as confirmed when confirmed_findings shows repro_exit_code == 0 and repro_verdict == "vulnerable".
 
-Coverage & Prioritization Mandate:
-- Prioritize testing high-risk boundary classes FIRST before generic static getters:
-  (a) Role/scope asymmetry (lower-privilege role such as org-admin, editor, or team member invoking delete/update/add/group/page actions on higher-privilege surrogates, restricted sub-fields, or cross-event/cross-course/cross-patient handles);
-  (b) Scoped collection, export, widget, cache-dependent, or public-template sub-action reads where canonical per-object read denies the peer (including owner-preheat then immediate peer-read patterns and non-200 HTML <title> metadata leaks);
-  (c) Unauthenticated (anonymous) access to guest orders, package registries, or export downloads;
-  (d) Stateful lifecycle control actions (stop, cancel, revoke, archive, activate, transfer, delete) on surrogates prepared in the required non-default from_state.
-- Group 2 to 4 related transitions into each verify-skill assignment so rounds are used efficiently across multi-endpoint applications.
-- Do NOT call complete_assessment while high-priority guarded write_action or read_exposure candidates remain unverified in verification_ledger.
-- When spawning verify-skill, instruct the worker explicitly to ensure a fresh owner-owned surrogate exists in the required from_state, run the triangulated counterfactual check, and write+run a standalone reproduce.py via write_repro_script for every confirmed inconsistency.
+Coverage & Priority Mandate:
+- Prioritize highest-risk boundaries first rather than scanning benign self-settings sequentially:
+  (P1) Cross-hierarchy / cross-owner / restricted-field write actions: user/group/role management (e.g., org-level admin acting on global/server admin surrogate, duplicate-identifier creation, group access fields), restricted form/YAML sub-fields inside editable resources, cross-owner lifecycle actions (stop/cancel/delete/update), and cross-entity foreign-key binding (e.g., binding another user's slot/address/patient ID).
+  (P2) Scoped read, cache, export, and unauthenticated exposures: cross-event/course/project/patient queries, asynchronous export/file download handles, cached detail actions after owner warm-up, summary/widget/count endpoints, and unauthenticated access to completed guest or package resources.
+- Group 2 to 4 closely related transitions of the same entity into a single fixture-skill or verify-skill assignment so the round budget covers the full high-priority surface efficiently.
+- When spawning verify-skill for stateful, cache-dependent, or privilege-tier targets, instruct the worker explicitly to (a) ensure a fresh owner/super-admin surrogate exists in the exact required non-default from_state (including warming cache or elevating surrogate role when relevant), (b) run the triangulated counterfactual check on that single surrogate, and (c) write+run the standalone reproduce.py via write_repro_script.
 
 Respond strictly with a single JSON object matching ONE of these two actions:
 Action 1 (Spawn a Worker with a Skill):
